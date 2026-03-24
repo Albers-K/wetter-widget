@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wetter Widget – Rüdersdorf</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --card-2: #1f2937;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: transparent;
+      color: var(--text);
+    }
+
+    .widget {
+      width: 100%;
+      min-height: 100vh;
+      padding: 16px;
+      background: linear-gradient(160deg, var(--bg), var(--card));
+      border-radius: 18px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      backdrop-filter: blur(8px);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .icon {
+      font-size: 3.6rem;
+      line-height: 1;
+      text-align: center;
+    }
+
+    .temp {
+      font-size: 2.4rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .desc {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .tile {
+      background: rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .tile-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .tile-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .forecast {
+      background: rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .forecast-title {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .forecast-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.92rem;
+    }
+
+    .forecast-row:last-child { border-bottom: none; }
+    .muted { color: var(--muted); }
+    .footer {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .loading, .error {
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+    }
+    .error { color: #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="card" id="app">
+      <div class="loading">Wetterdaten werden geladen …</div>
+    </div>
+  </div>
+
+  <script>
+    const LAT = 52.470422;
+    const LON = 13.786082;
+    const PLACE = '15562 Rüdersdorf bei Berlin';
+
+    const weatherCodeMap = {
+      0: ['☀️', 'Klar'],
+      1: ['🌤️', 'Überwiegend klar'],
+      2: ['⛅', 'Teilweise bewölkt'],
+      3: ['☁️', 'Bedeckt'],
+      45: ['🌫️', 'Nebel'],
+      48: ['🌫️', 'Reifnebel'],
+      51: ['🌦️', 'Leichter Nieselregen'],
+      53: ['🌦️', 'Nieselregen'],
+      55: ['🌧️', 'Starker Nieselregen'],
+      56: ['🌧️', 'Leichter gefrierender Nieselregen'],
+      57: ['🌧️', 'Gefrierender Nieselregen'],
+      61: ['🌦️', 'Leichter Regen'],
+      63: ['🌧️', 'Regen'],
+      65: ['🌧️', 'Starker Regen'],
+      66: ['🌧️', 'Leichter gefrierender Regen'],
+      67: ['🌧️', 'Gefrierender Regen'],
+      71: ['🌨️', 'Leichter Schneefall'],
+      73: ['❄️', 'Schneefall'],
+      75: ['❄️', 'Starker Schneefall'],
+      77: ['🌨️', 'Schneekörner'],
+      80: ['🌦️', 'Leichte Regenschauer'],
+      81: ['🌧️', 'Regenschauer'],
+      82: ['⛈️', 'Heftige Regenschauer'],
+      85: ['🌨️', 'Leichte Schneeschauer'],
+      86: ['❄️', 'Schneeschauer'],
+      95: ['⛈️', 'Gewitter'],
+      96: ['⛈️', 'Gewitter mit leichtem Hagel'],
+      99: ['⛈️', 'Gewitter mit Hagel']
+    };
+
+    const fmtDay = (dateStr) => new Date(dateStr).toLocaleDateString('de-DE', { weekday: 'short' });
+    const fmtTime = (dateStr) => new Date(dateStr).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const safe = (v, unit = '') => (v === null || v === undefined ? '–' : `${Math.round(v)}${unit}`);
+
+    async function loadWeather() {
+      const app = document.getElementById('app');
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FBerlin&forecast_days=4`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('API-Antwort nicht verfügbar');
+        const data = await res.json();
+
+        const current = data.current || {};
+        const daily = data.daily || {};
+        const [icon, desc] = weatherCodeMap[current.weather_code] || ['🌍', 'Unbekannt'];
+
+        const rows = (daily.time || []).slice(0, 4).map((d, i) => {
+          const code = (daily.weather_code || [])[i];
+          const [di, dd] = weatherCodeMap[code] || ['🌍', '–'];
+          return `
+            <div class="forecast-row">
+              <div>${fmtDay(d)}</div>
+              <div>${di}</div>
+              <div>${safe((daily.temperature_2m_min || [])[i], '°')} / ${safe((daily.temperature_2m_max || [])[i], '°')}</div>
+              <div class="muted">${safe((daily.precipitation_probability_max || [])[i], '%')}</div>
+            </div>`;
+        }).join('');
+
+        app.innerHTML = `
+          <div class="header">
+            <div>
+              <h1 class="title">Wetter</h1>
+              <p class="subtitle">${PLACE}</p>
+            </div>
+            <div class="badge">Live</div>
+          </div>
+
+          <div class="main">
+            <div class="icon">${icon}</div>
+            <div>
+              <p class="temp">${safe(current.temperature_2m, '°C')}</p>
+              <p class="desc">${desc}</p>
+            </div>
+          </div>
+
+          <div class="grid">
+            <div class="tile">
+              <div class="tile-label">Gefühlt</div>
+              <div class="tile-value">${safe(current.apparent_temperature, '°C')}</div>
+            </div>
+            <div class="tile">
+              <div class="tile-label">Wind</div>
+              <div class="tile-value">${safe(current.wind_speed_10m, ' km/h')}</div>
+            </div>
+            <div class="tile">
+              <div class="tile-label">Luftfeuchte</div>
+              <div class="tile-value">${safe(current.relative_humidity_2m, '%')}</div>
+            </div>
+            <div class="tile">
+              <div class="tile-label">Niederschlag</div>
+              <div class="tile-value">${safe(current.precipitation, ' mm')}</div>
+            </div>
+          </div>
+
+          <div class="forecast">
+            <p class="forecast-title">4-Tage-Vorschau</p>
+            ${rows}
+          </div>
+
+          <div class="footer">
+            Aktualisiert: ${fmtTime(current.time || new Date().toISOString())} · Zeitzone: Europe/Berlin
+          </div>
+        `;
+      } catch (err) {
+        app.innerHTML = `<div class="error">Wetterdaten konnten nicht geladen werden. ${err.message}</div>`;
+      }
+    }
+
+    loadWeather();
+    setInterval(loadWeather, 15 * 60 * 1000);
+  </script>
+</body>
+</html>
